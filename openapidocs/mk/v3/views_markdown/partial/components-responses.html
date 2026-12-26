@@ -4,7 +4,7 @@
 {%- for name, definition in components.responses.items() %}
 
 ### {{name}}
-{% if definition.description %}{{definition.description}}{% endif -%}
+{{definition.description or definition.summary or "" -}}
 
 {%- if definition.content -%}
 {% with content = handler.simplify_content(definition.content) -%}

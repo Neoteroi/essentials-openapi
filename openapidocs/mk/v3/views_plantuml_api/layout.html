@@ -13,7 +13,7 @@ hide empty members
 interface "{{tag}} API" as {{tag | lower}}_api {
 {%- for path, definition in operations %}
 {%- for http_method, operation in definition.items() %}
-    + **{{http_method.upper()}}** {{path}}
+    + **{{http_method}}** {{path}}
     {%- endfor %}
     {%- endfor %}
 }

@@ -334,6 +334,62 @@ def test_v3_markdown_gen_handles_missing_components():
     assert html is not None
 
 
+def test_v3_markdown_gen_oas32():
+    data = {
+        "openapi": "3.2.0",
+        "info": {"title": "Example", "version": "1.0.0"},
+        "paths": {
+            "/events": {
+                "additionalOperations": {
+                    "COPY": {
+                        "parameters": [
+                            {
+                                "name": "q",
+                                "in": "querystring",
+                                "content": {
+                                    "application/json": {"schema": {"type": "object"}}
+                                },
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "content": {
+                                    "text/event-stream": {
+                                        "$ref": "#/components/mediaTypes/Events"
+                                    }
+                                }
+                            }
+                        },
+                    }
+                }
+            }
+        },
+        "components": {
+            "mediaTypes": {
+                "Events": {
+                    "itemSchema": {
+                        "type": "object",
+                        "properties": {"data": {"type": "string"}},
+                    },
+                    "examples": {
+                        "foo": {"dataValue": {"data": "Hello World"}},
+                        "ufo": {"serializedValue": "data: Hello World\n\n"},
+                    },
+                }
+            }
+        },
+    }
+    handler = OpenAPIV3DocumentationHandler(data, style="MARKDOWN")
+
+    result = handler.write()
+
+    assert "### COPY /events" in result
+    assert "| q         | querystring | object |" in result
+    assert '"data": "Hello World"' in result
+    assert "\ndata: Hello World\n" in result
+    assert '"itemSchema": {' in result
+
+
 def test_object_example_handler_handles_missing_pros():
     handler = ObjectExampleHandler()
 

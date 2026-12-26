@@ -40,6 +40,7 @@ from openapidocs.v3 import (
     SecurityRequirement,
     Server,
     ServerVariable,
+    Tag,
     ValueFormat,
     ValueType,
 )
@@ -2302,6 +2303,124 @@ class CallbackExample1(TestItem):
                     }
                 }
             }
+        }
+        """
+
+
+class OpenAPI32Example1(TestItem):
+    def get_instance(self) -> Any:
+        return OpenAPI(
+            openapi="3.2.0",
+            self_="https://example.com/openapi.yaml",
+            paths={
+                "/events": PathItem(
+                    query=Operation(
+                        responses={
+                            "200": Response(
+                                summary="Stream of events",
+                                content={
+                                    "text/event-stream": MediaType(
+                                        item_schema=Schema(
+                                            type=ValueType.OBJECT,
+                                            properties={
+                                                "data": Schema(
+                                                    type=ValueType.STRING,
+                                                    content_media_type="application/json",
+                                                    content_schema=Reference(
+                                                        "#/components/schemas/Foo"
+                                                    ),
+                                                )
+                                            },
+                                        )
+                                    )
+                                },
+                            )
+                        }
+                    ),
+                    additional_operations={
+                        "COPY": Operation(responses={"204": Response()})
+                    },
+                )
+            },
+            tags=[Tag(name="Events", summary="All events", kind="nav")],
+        )
+
+    def yaml(self) -> str:
+        return """
+        openapi: 3.2.0
+        paths:
+            /events:
+                query:
+                    responses:
+                        '200':
+                            content:
+                                text/event-stream:
+                                    itemSchema:
+                                        type: object
+                                        properties:
+                                            data:
+                                                type: string
+                                                contentMediaType: application/json
+                                                contentSchema:
+                                                    $ref: '#/components/schemas/Foo'
+                            summary: Stream of events
+                additionalOperations:
+                    COPY:
+                        responses:
+                            '204': {}
+        tags:
+        -   name: Events
+            summary: All events
+            kind: nav
+        $self: https://example.com/openapi.yaml
+        """
+
+    def json(self) -> str:
+        return """
+        {
+            "openapi": "3.2.0",
+            "paths": {
+                "/events": {
+                    "query": {
+                        "responses": {
+                            "200": {
+                                "content": {
+                                    "text/event-stream": {
+                                        "itemSchema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "string",
+                                                    "contentMediaType": "application/json",
+                                                    "contentSchema": {
+                                                        "$ref": "#/components/schemas/Foo"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "summary": "Stream of events"
+                            }
+                        }
+                    },
+                    "additionalOperations": {
+                        "COPY": {
+                            "responses": {
+                                "204": {}
+                            }
+                        }
+                    }
+                }
+            },
+            "tags": [
+                {
+                    "name": "Events",
+                    "summary": "All events",
+                    "kind": "nav"
+                }
+            ],
+            "$self": "https://example.com/openapi.yaml"
         }
         """
 

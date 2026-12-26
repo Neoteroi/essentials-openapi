@@ -1,6 +1,6 @@
 """
 This module defines classes that can be used to generate OpenAPI Documentation
-version 3.1.0.
+versions 3.1.0 and 3.2.0.
 https://swagger.io/specification/
 """
 
@@ -20,12 +20,14 @@ class ParameterLocation(Enum):
 
     Attributes:
         QUERY: Parameter is passed as a query parameter in the URL.
+        QUERYSTRING: Parameter describes the entire query string of the URL (OAS 3.2).
         HEADER: Parameter is passed as a header in the request.
         PATH: Parameter is part of the URL path.
         COOKIE: Parameter is passed as a cookie.
     """
 
     QUERY = "query"
+    QUERYSTRING = "querystring"
     HEADER = "header"
     PATH = "path"
     COOKIE = "cookie"
@@ -240,11 +242,13 @@ class Server(OpenAPIElement):
         url (str): A URL to the target host. This URL supports server variables and may be relative.
         description (str | None): An optional string describing the host designated by the URL.
         variables (dict[str, ServerVariable] | None): A map between variable names and their definitions.
+        name (str | None): OAS 3.2: a unique name to refer to the host designated by the URL.
     """
 
     url: str
     description: str | None = None
     variables: dict[str, ServerVariable] | None = None
+    name: str | None = None
 
 
 @dataclass
@@ -258,6 +262,7 @@ class XML(OpenAPIElement):
         prefix (str | None): The prefix to be used for the XML element.
         attribute (bool | None): Whether the property is an attribute.
         wrapped (bool | None): Whether the array is wrapped.
+        node_type (str | None): OAS 3.2: the type of XML node (element, attribute, text, cdata, or none).
     """
 
     name: str | None = None
@@ -265,6 +270,7 @@ class XML(OpenAPIElement):
     prefix: str | None = None
     attribute: bool | None = None
     wrapped: bool | None = None
+    node_type: str | None = None
 
 
 @dataclass
@@ -275,10 +281,12 @@ class Discriminator(OpenAPIElement):
     Attributes:
         property_name (str): The name of the property in the payload that will hold the discriminator value.
         mapping (dict[str, str] | None): An optional mapping from payload values to schema names or references.
+        default_mapping (str | None): OAS 3.2: the schema to use when the discriminating property is missing.
     """
 
     property_name: str
     mapping: dict[str, str] | None = None
+    default_mapping: str | None = None
 
 
 @dataclass
@@ -318,6 +326,8 @@ class Schema(OpenAPIElement):
             The content encoding for the schema.
         content_media_type (str | None):
             The content media type for the schema.
+        content_schema (None | "Schema" | "Reference"):
+            OAS 3.1 / JSON Schema: the schema of the content of an encoded string.
         max_length (float | None):
             The maximum length for string values.
         min_length (float | None):
@@ -374,6 +384,40 @@ class Schema(OpenAPIElement):
             OAS 3.1 / JSON Schema: controls handling of unevaluated array items.
         defs (dict[str, "Schema" | "Reference"] | None):
             OAS 3.1 / JSON Schema: locally-scoped schema definitions ($defs).
+        read_only (bool | None):
+            Indicates if the value is managed by the server and cannot be set.
+        write_only (bool | None):
+            Indicates if the value is never present when it is read.
+        examples (list[Any] | None):
+            OAS 3.1 / JSON Schema: a list of example values for the schema.
+        max_properties (int | None):
+            The maximum number of properties in an object.
+        min_properties (int | None):
+            The minimum number of properties in an object.
+        pattern_properties (dict[str, "Schema" | "Reference"] | None):
+            OAS 3.1 / JSON Schema: schemas of properties by regular expression.
+        property_names (None | "Schema" | "Reference"):
+            OAS 3.1 / JSON Schema: the schema for the names of the properties.
+        contains (None | "Schema" | "Reference"):
+            OAS 3.1 / JSON Schema: a schema that must match some items in an array.
+        max_contains (int | None):
+            OAS 3.1 / JSON Schema: the maximum number of items matching contains.
+        min_contains (int | None):
+            OAS 3.1 / JSON Schema: the minimum number of items matching contains.
+        dependent_required (dict[str, list[str]] | None):
+            OAS 3.1 / JSON Schema: properties required when a property is present.
+        dependent_schemas (dict[str, "Schema" | "Reference"] | None):
+            OAS 3.1 / JSON Schema: schemas applied when a property is present.
+        id_ (str | None):
+            OAS 3.1 / JSON Schema: the URI of the schema ($id).
+        anchor (str | None):
+            OAS 3.1 / JSON Schema: a name to refer to the schema ($anchor).
+        dynamic_ref (str | None):
+            OAS 3.1 / JSON Schema: a dynamic reference to another schema ($dynamicRef).
+        dynamic_anchor (str | None):
+            OAS 3.1 / JSON Schema: a name for dynamic references ($dynamicAnchor).
+        comment (str | None):
+            OAS 3.1 / JSON Schema: a comment for maintainers of the schema ($comment).
     """
 
     type: None | str | ValueType | list[None | str | ValueType] = None
@@ -418,6 +462,24 @@ class Schema(OpenAPIElement):
     unevaluated_properties: "None | bool | Schema | Reference" = None
     unevaluated_items: "None | bool | Schema | Reference" = None
     defs: dict[str, "Schema | Reference"] | None = None
+    content_schema: "None | Schema | Reference" = None
+    read_only: bool | None = None
+    write_only: bool | None = None
+    examples: list[Any] | None = None
+    max_properties: int | None = None
+    min_properties: int | None = None
+    pattern_properties: dict[str, "Schema | Reference"] | None = None
+    property_names: "None | Schema | Reference" = None
+    contains: "None | Schema | Reference" = None
+    max_contains: int | None = None
+    min_contains: int | None = None
+    dependent_required: dict[str, list[str]] | None = None
+    dependent_schemas: dict[str, "Schema | Reference"] | None = None
+    id_: str | None = None
+    anchor: str | None = None
+    dynamic_ref: str | None = None
+    dynamic_anchor: str | None = None
+    comment: str | None = None
 
 
 @dataclass
@@ -428,10 +490,24 @@ class Header(OpenAPIElement):
     Attributes:
         description (str | None): A description of the header.
         schema (None | Schema | "Reference"): The schema defining the type used for the header.
+        required (bool | None): Determines whether this header is mandatory.
+        deprecated (bool | None): Specifies that a header is deprecated.
+        example (Any | None): Example of the header's potential value.
+        examples (dict[str, "Example" | "Reference"] | None): Examples of the header's potential value.
+        style (str | None): Describes how the header value will be serialized.
+        explode (bool | None): Whether arrays and objects generate comma separated values.
+        content (dict[str, "MediaType" | "Reference"] | None): A map containing the representations for the header.
     """
 
     description: str | None = None
     schema: "None | Schema | Reference" = None
+    required: bool | None = None
+    deprecated: bool | None = None
+    example: Any | None = None
+    examples: dict[str, "Example | Reference"] | None = None
+    style: str | None = None
+    explode: bool | None = None
+    content: dict[str, "MediaType | Reference"] | None = None
 
 
 @dataclass
@@ -444,12 +520,16 @@ class Example(OpenAPIElement):
         description (str | None): Detailed description of the example.
         value (Any | None): The embedded literal example. This field and external_value are mutually exclusive.
         external_value (str | None): A URL that points to the literal example. This field and value are mutually exclusive.
+        data_value (Any | None): OAS 3.2: the example in the form described by the schema.
+        serialized_value (str | None): OAS 3.2: the example in its serialized form.
     """
 
     summary: str | None = None
     description: str | None = None
     value: Any | None = None
     external_value: str | None = None
+    data_value: Any | None = None
+    serialized_value: str | None = None
 
 
 @dataclass
@@ -490,6 +570,9 @@ class Encoding(OpenAPIElement):
         style (str | None): Describes how the parameter value will be serialized.
         explode (bool | None): When style is form, the default value is true, otherwise the default value is false.
         allow_reserved (bool | None): Determines whether the parameter value should allow reserved characters.
+        encoding (dict[str, Encoding] | None): OAS 3.2: nested encoding by property name.
+        prefix_encoding (list[Encoding] | None): OAS 3.2: nested encoding by position.
+        item_encoding (Encoding | None): OAS 3.2: nested encoding for array items.
     """
 
     content_type: str | None = None
@@ -497,6 +580,9 @@ class Encoding(OpenAPIElement):
     style: str | None = None
     explode: bool | None = None
     allow_reserved: bool | None = None
+    encoding: dict[str, "Encoding"] | None = None
+    prefix_encoding: list["Encoding"] | None = None
+    item_encoding: "Encoding | None" = None
 
 
 @dataclass
@@ -530,11 +616,20 @@ class MediaType(OpenAPIElement):
         schema (None | Schema | Reference): The schema defining the content of the request, response, or parameter.
         examples (dict[str, Example | Reference] | None): Examples of the media type with their values.
         encoding (dict[str, Encoding] | None): A map between property names and their encoding information.
+        example (Any | None): Example of the media type.
+        item_schema (None | Schema | Reference): OAS 3.2: the schema of each item of a sequential media type,
+                                                 like text/event-stream.
+        prefix_encoding (list[Encoding] | None): OAS 3.2: encoding information by position.
+        item_encoding (Encoding | None): OAS 3.2: encoding information for array items.
     """
 
     schema: None | Schema | Reference = None
     examples: dict[str, Example | Reference] | None = None
     encoding: dict[str, Encoding] | None = None
+    example: Any | None = None
+    item_schema: None | Schema | Reference = None
+    prefix_encoding: list[Encoding] | None = None
+    item_encoding: Encoding | None = None
 
 
 @dataclass
@@ -547,12 +642,14 @@ class Response(OpenAPIElement):
         headers (dict[str, Header | Reference] | None): A map of headers to be sent with the response.
         content (dict[str, MediaType | Reference] | None): A map containing descriptions of potential response payloads.
         links (dict[str, Link | Reference] | None): A map of operations that can be called from the response.
+        summary (str | None): OAS 3.2: a short summary of the response.
     """
 
     description: str | None = None
     headers: dict[str, Header | Reference] | None = None
     content: dict[str, MediaType | Reference] | None = None
     links: dict[str, Link | Reference] | None = None
+    summary: str | None = None
 
 
 @dataclass
@@ -562,27 +659,33 @@ class Parameter(OpenAPIElement):
 
     Attributes:
         name (str): The name of the parameter.
-        in_ (ParameterLocation): The location of the parameter (query, header, path, cookie).
+        in_ (ParameterLocation): The location of the parameter (query, querystring, header, path, cookie).
         schema (None | Schema | Reference): The schema defining the type used for the parameter.
-        content (dict[str, MediaType] | None): A map containing the representations for the parameter.
+        content (dict[str, MediaType | Reference] | None): A map containing the representations for the parameter.
         description (str | None): A brief description of the parameter.
         required (bool | None): Determines whether this parameter is mandatory.
         deprecated (bool | None): Specifies that a parameter is deprecated.
         allow_empty_value (bool | None): Sets the ability to pass empty-valued parameters.
         example (Any | None): Example of the parameter's potential value.
         examples (dict[str, Example | Reference] | None): Examples of the parameter's potential value.
+        style (str | None): Describes how the parameter value will be serialized.
+        explode (bool | None): Whether arrays and objects generate separate parameters.
+        allow_reserved (bool | None): Determines whether the parameter value should allow reserved characters.
     """
 
     name: str
     in_: ParameterLocation
     schema: None | Schema | Reference = None
-    content: dict[str, MediaType] | None = None
+    content: dict[str, MediaType | Reference] | None = None
     description: str | None = None
     required: bool | None = None
     deprecated: bool | None = None
     allow_empty_value: bool | None = None
     example: Any | None = None
     examples: dict[str, Example | Reference] | None = None
+    style: str | None = None
+    explode: bool | None = None
+    allow_reserved: bool | None = None
 
 
 @dataclass
@@ -591,12 +694,12 @@ class RequestBody(OpenAPIElement):
     Represents a request body in an OpenAPI operation.
 
     Attributes:
-        content (dict[str, MediaType]): A map containing descriptions of potential request payloads.
+        content (dict[str, MediaType | Reference]): A map containing descriptions of potential request payloads.
         description (str | None): A brief description of the request body.
         required (bool | None): Determines whether the request body is required in the API call.
     """
 
-    content: dict[str, MediaType]
+    content: dict[str, MediaType | Reference]
     description: str | None = None
     required: bool | None = None
 
@@ -674,6 +777,8 @@ class PathItem(OpenAPIElement):
         trace (Operation | None): The TRACE operation for this path.
         servers (list[Server] | None): Servers overriding the global servers for this path.
         parameters (list[Parameter | Reference] | None): Parameters common to all operations on this path.
+        query (Operation | None): OAS 3.2: the QUERY operation for this path.
+        additional_operations (dict[str, Operation] | None): OAS 3.2: operations for other HTTP methods.
     """
 
     summary: str | None = None
@@ -689,6 +794,8 @@ class PathItem(OpenAPIElement):
     trace: Operation | None = None
     servers: list[Server] | None = None
     parameters: list[Parameter | Reference] | None = None
+    query: Operation | None = None
+    additional_operations: dict[str, Operation] | None = None
 
 
 @dataclass
@@ -728,12 +835,14 @@ class OAuthFlow(OpenAPIElement):
         token_url (str | None): The token URL to be used for the flow.
                                   Required for password, clientCredentials, and authorizationCode flows.
         refresh_url (str | None): The URL to be used for obtaining refresh tokens.
+        device_authorization_url (str | None): OAS 3.2: the device authorization URL to be used for the flow.
     """
 
     scopes: dict[str, str]
     authorization_url: str | None = None
     token_url: str | None = None
     refresh_url: str | None = None
+    device_authorization_url: str | None = None
 
 
 @dataclass
@@ -749,12 +858,14 @@ class OAuthFlows(OpenAPIElement):
         password (OAuthFlow | None): Configuration for the OAuth Resource Owner Password Credentials flow.
         client_credentials (OAuthFlow | None): Configuration for the OAuth Client Credentials flow.
         authorization_code (OAuthFlow | None): Configuration for the OAuth Authorization Code flow.
+        device_authorization (OAuthFlow | None): OAS 3.2: configuration for the OAuth Device Authorization flow.
     """
 
     implicit: OAuthFlow | None = None
     password: OAuthFlow | None = None
     client_credentials: OAuthFlow | None = None
     authorization_code: OAuthFlow | None = None
+    device_authorization: OAuthFlow | None = None
 
 
 class SecurityScheme(OpenAPIElement, ABC):
@@ -775,12 +886,14 @@ class HTTPSecurity(SecurityScheme):
         description (str | None): A description of the security scheme.
         bearer_format (str | None): A hint to the client to identify how the bearer token is formatted.
                                       For example, "JWT" for JSON Web Tokens.
+        deprecated (bool | None): OAS 3.2: declares this security scheme to be deprecated.
     """
 
     scheme: str
     type: SecuritySchemeType = SecuritySchemeType.HTTP
     description: str | None = None
     bearer_format: str | None = None
+    deprecated: bool | None = None
 
 
 @dataclass
@@ -797,12 +910,14 @@ class APIKeySecurity(SecurityScheme):
         in_ (ParameterLocation): The location of the API key (header, query, or cookie).
         type (SecuritySchemeType): The type of the security scheme, always APIKEY for this class.
         description (str | None): A description of the security scheme.
+        deprecated (bool | None): OAS 3.2: declares this security scheme to be deprecated.
     """
 
     name: str
     in_: ParameterLocation
     type: SecuritySchemeType = SecuritySchemeType.APIKEY
     description: str | None = None
+    deprecated: bool | None = None
 
 
 @dataclass
@@ -818,11 +933,15 @@ class OAuth2Security(SecurityScheme):
         flows (OAuthFlows): An object containing configuration details for the supported OAuth flows.
         type (SecuritySchemeType): The type of the security scheme, always OAUTH2 for this class.
         description (Optional[str]): A description of the security scheme.
+        oauth2_metadata_url (str | None): OAS 3.2: URL to the OAuth 2.0 authorization server metadata.
+        deprecated (bool | None): OAS 3.2: declares this security scheme to be deprecated.
     """
 
     flows: OAuthFlows
     type: SecuritySchemeType = SecuritySchemeType.OAUTH2
     description: str | None = None
+    oauth2_metadata_url: str | None = None
+    deprecated: bool | None = None
 
 
 @dataclass
@@ -838,11 +957,13 @@ class OpenIdConnectSecurity(SecurityScheme):
                                    typically ending with .well-known/openid-configuration.
         type (SecuritySchemeType): The type of the security scheme, always OPENIDCONNECT for this class.
         description (str | None): A description of the security scheme.
+        deprecated (bool | None): OAS 3.2: declares this security scheme to be deprecated.
     """
 
     open_id_connect_url: str
     type: SecuritySchemeType = SecuritySchemeType.OPENIDCONNECT
     description: str | None = None
+    deprecated: bool | None = None
 
 
 @dataclass
@@ -856,10 +977,12 @@ class MutualTLSSecurity(SecurityScheme):
     Attributes:
         type (SecuritySchemeType): The type of the security scheme, always MUTUALTLS for this class.
         description (str | None): A description of the security scheme.
+        deprecated (bool | None): OAS 3.2: declares this security scheme to be deprecated.
     """
 
     type: SecuritySchemeType = SecuritySchemeType.MUTUALTLS
     description: str | None = None
+    deprecated: bool | None = None
 
 
 @dataclass
@@ -888,6 +1011,8 @@ class Components(OpenAPIElement):
             A dictionary of reusable Callback Objects or references to them.
         path_items (dict[str, PathItem | Reference] | None):
             A dictionary of reusable PathItem Objects or references to them.
+        media_types (dict[str, MediaType | Reference] | None):
+            OAS 3.2: a dictionary of reusable MediaType Objects or references to them.
     """
 
     schemas: dict[str, Schema | Reference] | None = None
@@ -900,6 +1025,7 @@ class Components(OpenAPIElement):
     links: dict[str, Link | Reference] | None = None
     callbacks: dict[str, Callback | Reference] | None = None
     path_items: dict[str, PathItem | Reference] | None = None
+    media_types: dict[str, MediaType | Reference] | None = None
 
 
 @dataclass
@@ -914,11 +1040,17 @@ class Tag(OpenAPIElement):
         name (str): The name of the tag.
         description (str | None): A short description of the tag.
         external_docs (ExternalDocs | None): Additional external documentation for this tag.
+        summary (str | None): OAS 3.2: a short summary of the tag, used for display purposes.
+        parent (str | None): OAS 3.2: the name of the tag that this tag is nested under.
+        kind (str | None): OAS 3.2: a string to categorize the tag (e.g. nav, badge, audience).
     """
 
     name: str
     description: str | None = None
     external_docs: ExternalDocs | None = None
+    summary: str | None = None
+    parent: str | None = None
+    kind: str | None = None
 
 
 @dataclass
@@ -949,7 +1081,7 @@ class Security(OpenAPIElement):
 @dataclass
 class OpenAPI(OpenAPIRoot):
     """
-    Represents the root object of an OpenAPI 3.1 document.
+    Represents the root object of an OpenAPI 3.1 or 3.2 document.
 
     This is the main entry point for the OpenAPI specification. It combines information about the API,
     its paths, components, servers, security definitions, and other metadata.
@@ -967,6 +1099,7 @@ class OpenAPI(OpenAPIRoot):
         security (Security | None): A declaration of which security mechanisms can be used across the API.
         external_docs (ExternalDocs | None): Additional external documentation.
         webhooks (dict[str, PathItem | Reference] | None): Webhook definitions that MAY be called by the API provider.
+        self_ (str | None): OAS 3.2: the URI of this document, serialized as `$self`.
     """
 
     openapi: str = "3.1.0"
@@ -979,3 +1112,4 @@ class OpenAPI(OpenAPIRoot):
     security: Security | None = None
     external_docs: ExternalDocs | None = None
     webhooks: dict[str, PathItem | Reference] | None = None
+    self_: str | None = None
