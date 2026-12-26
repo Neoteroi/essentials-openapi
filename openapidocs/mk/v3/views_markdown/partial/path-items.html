@@ -5,7 +5,7 @@
 {% for path, definition in operations %}
 {%- for http_method, operation in definition.items() %}
 
-### {{http_method.upper()}} {{path | safe}}
+### {{http_method}} {{path | safe}}
 {% if "summary" in operation -%}
 {{operation.summary}}
 {%- endif -%}

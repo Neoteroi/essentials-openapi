@@ -60,6 +60,18 @@ class CommonBuiltInTypesHandler(ValueTypeHandler):
 TYPES_HANDLERS = [CommonBuiltInTypesHandler()]
 
 
+_DOLLAR_KEYS = {
+    "ref": "$ref",
+    "defs": "$defs",
+    "self_": "$self",
+    "id_": "$id",
+    "anchor": "$anchor",
+    "dynamic_ref": "$dynamicRef",
+    "dynamic_anchor": "$dynamicAnchor",
+    "comment": "$comment",
+}
+
+
 def normalize_key(key: Any) -> str:
     if isinstance(key, Enum):
         return key.value
@@ -78,12 +90,8 @@ def normalize_dict_factory(items: list[tuple[Any, Any]]) -> dict[str, Any]:
         if hasattr(value, "to_obj"):
             value = value.to_obj()
 
-        if key == "ref":
-            data["$ref"] = value
-            continue
-
-        if key == "defs":
-            data["$defs"] = value
+        if key in _DOLLAR_KEYS:
+            data[_DOLLAR_KEYS[key]] = value
             continue
 
         for handler in TYPES_HANDLERS:

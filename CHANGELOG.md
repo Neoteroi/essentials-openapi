@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.4.1] - 2026-03-??
 
 - Fix handling of `enum` without declared `type`, like reported in [#64](https://github.com/Neoteroi/essentials-openapi/issues/64) by @jan-ldwg.
+- Add support for OpenAPI 3.2 to the `v3` classes, including `item_schema` in
+  `MediaType` to describe Server-Sent Events. The default version is still `3.1.0`.
+- Add support for OpenAPI 3.2 when generating Markdown: `itemSchema`,
+  `additionalOperations`, `components/mediaTypes`, `dataValue`, and `serializedValue`.
+- Add the missing `example` property to `MediaType`, `style`, `explode`, and
+  `allow_reserved` to `Parameter`, and several missing properties to `Header` and
+  `Schema`.
 
 ## [1.4.0] - 2026-03-07 :copilot:
 

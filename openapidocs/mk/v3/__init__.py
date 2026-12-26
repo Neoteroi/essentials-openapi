@@ -57,6 +57,7 @@ class ContentExample:
     value: Any
     auto_generated: bool
     name: str = ""
+    serialized: bool = False
 
 
 def style_from_value(value: Union[int, str]) -> OutputStyle:
@@ -205,10 +206,10 @@ class OpenAPIV3DocumentationHandler:
     def _warn_30_features_in_31_doc(self) -> None:
         """
         Emits a warning if OAS 3.0-specific features are detected in a document
-        that declares an OAS 3.1.x version.
+        that declares an OAS 3.1.x or 3.2.x version.
         """
         version = self.doc.get("openapi", "")
-        if not (isinstance(version, str) and version.startswith("3.1")):
+        if not (isinstance(version, str) and version.startswith(("3.1", "3.2"))):
             return
 
         found: set = set()
@@ -219,7 +220,7 @@ class OpenAPIV3DocumentationHandler:
             warnings.warn(
                 f"OpenAPI document declares version {version!r} but uses "
                 f"OAS 3.0-specific features: {feature_list}. "
-                "These features are not valid in OAS 3.1 and may be ignored by tooling.",
+                "These features are not valid in OAS 3.1+ and may be ignored by tooling.",
                 stacklevel=3,
             )
 
@@ -334,6 +335,7 @@ class OpenAPIV3DocumentationHandler:
         for path, path_item in paths.items():
             if not isinstance(path_item, dict):
                 continue
+            path_item = self._merge_additional_operations(path_item)
             tag = self.get_tag(path_item) or ""
 
             for operation in path_item.values():
@@ -345,6 +347,16 @@ class OpenAPIV3DocumentationHandler:
             groups[tag].append((path, self._keep_operations(path_item)))
 
         return groups
+
+    def _merge_additional_operations(self, path_item):
+        # OAS 3.2 describes operations for other HTTP methods in a nested dictionary,
+        # whose keys are case sensitive
+        merged = {
+            key.upper() if isinstance(value, dict) else key: value
+            for key, value in path_item.items()
+            if key != "additionalOperations"
+        }
+        return {**merged, **path_item.get("additionalOperations", {})}
 
     def _keep_operations(self, path_item):
         # discard dictionary keys that are not of dict type
@@ -446,7 +458,10 @@ class OpenAPIV3DocumentationHandler:
             }
         }
         """
-        simplified_content = copy.deepcopy(content)
+        simplified_content = {
+            content_type: copy.deepcopy(self._resolve_opt_ref(definition) or {})
+            for content_type, definition in content.items()
+        }
         all_types = simplified_content.keys()
 
         for content_type, predicate in self.simplifiable_types.items():
@@ -564,6 +579,13 @@ class OpenAPIV3DocumentationHandler:
             return self.resolve_reference(obj)
         return obj
 
+    def _with_content_schema(self, param):
+        # OAS 3.2 describes querystring parameters using `content` instead of `schema`
+        if not param or param.get("in") != "querystring" or not param.get("content"):
+            return param
+        media_type = self._resolve_opt_ref(next(iter(param["content"].values()))) or {}
+        return {**param, "schema": media_type.get("schema") or {}}
+
     def _lower(self, obj):
         if isinstance(obj, str):
             return obj.lower()
@@ -576,7 +598,8 @@ class OpenAPIV3DocumentationHandler:
         a single place.
         """
         parameters = [
-            self._resolve_opt_ref(item) for item in operation.get("parameters", [])
+            self._with_content_schema(self._resolve_opt_ref(item))
+            for item in operation.get("parameters", [])
         ]
 
         results = [
@@ -675,20 +698,26 @@ class OpenAPIV3DocumentationHandler:
 
         if examples:
             for example_name, definition in examples.items():
+                serialized = False
                 if isinstance(definition, str):
                     value = definition
                 elif is_reference(definition):
                     value = self.resolve_reference(definition)
+                elif "serializedValue" in definition:
+                    value = definition["serializedValue"]
+                    serialized = True
                 else:
-                    value = definition.get("value")
-                yield ContentExample(value, False, example_name)
+                    value = definition.get("dataValue", definition.get("value"))
+                yield ContentExample(value, False, example_name, serialized)
 
         example = data.get("example")
         auto_generated = False
 
         if not example and not examples:
             # try to generate a basic example from the schema, on the fly
-            example = self.generate_example_from_schema(data.get("schema"))
+            example = self.generate_example_from_schema(
+                data.get("schema") or data.get("itemSchema")
+            )
             auto_generated = True
 
         if example:
@@ -697,11 +726,14 @@ class OpenAPIV3DocumentationHandler:
         return ""
 
     def write_content_example(self, example: ContentExample, content_type: str) -> str:
+        if example.serialized:
+            return example.value
+
         example_handler = self.get_content_writer(content_type)
         return example_handler.write(example.value)
 
     def generate_example_from_schema(self, schema) -> Any:
-        if not schema:
+        if not schema or schema is True:
             return None
 
         if is_reference(schema):
@@ -712,11 +744,20 @@ class OpenAPIV3DocumentationHandler:
     def write_content_schema(self, data) -> str:
         schema = data.get("schema")
 
-        if not schema:
+        if not schema and "itemSchema" not in data:
             return ""
 
         if is_reference(schema):
             schema = self.resolve_reference(schema["$ref"])
+
+        if "itemSchema" in data:
+            item_schema = data["itemSchema"]
+            if is_reference(item_schema) and len(item_schema) == 1:
+                item_schema = self.resolve_reference(item_schema)
+            schema = {
+                **({"schema": schema} if schema else {}),
+                "itemSchema": item_schema,
+            }
 
         return self.default_content_writer.write(schema)
 
